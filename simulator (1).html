@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Интерактивный симулятор климата Земли — Проект Зайкова Дмитрия</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+  body { background: #0b1320; color: #f1f5f9; min-height: 100vh; display: flex; flex-direction: column; }
+  header { background: linear-gradient(135deg, #1b4332 0%, #0f172a 100%); padding: 18px 28px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  header h1 { font-size: 1.35rem; color: #d8f3dc; }
+  header p { font-size: 0.85rem; color: #94a3b8; }
+  .badge { background: #2d6a4f; color: #fff; padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+  .container { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 20px; flex: 1; max-width: 1400px; width: 100%; margin: 0 auto; }
+  @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+  .panel { background: #131c2e; border: 1px solid #1e293b; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .panel h2 { font-size: 1.05rem; color: #74c69d; border-bottom: 1px solid #1e293b; padding-bottom: 10px; }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  .control-header { display: flex; justify-content: space-between; font-size: 0.9rem; font-weight: 600; }
+  .control-val { color: #52b788; }
+  input[type=range] { width: 100%; accent-color: #40916c; cursor: pointer; }
+  .hint { font-size: 0.78rem; color: #94a3b8; line-height: 1.35; }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: 600; transition: 0.2s; }
+  .btn:hover { background: #2d6a4f; border-color: #52b788; color: #fff; }
+  .visual-area { display: flex; flex-direction: column; gap: 16px; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 700px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+  .metric-card { background: #131c2e; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; text-align: center; }
+  .metric-title { font-size: 0.78rem; color: #94a3b8; margin-bottom: 4px; }
+  .metric-value { font-size: 1.35rem; font-weight: 700; color: #f8fafc; }
+  .metric-sub { font-size: 0.74rem; margin-top: 3px; }
+  .canvas-box { background: radial-gradient(circle at center, #16233b 0%, #090e17 100%); border: 1px solid #1e293b; border-radius: 14px; flex: 1; min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 16px; }
+  canvas { max-width: 100%; height: auto; }
+  .status-banner { background: #1e293b; border-left: 4px solid #52b788; padding: 12px 16px; border-radius: 8px; font-size: 0.88rem; line-height: 1.45; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Интерактивный симулятор климата Земли</h1>
+    <p>Индивидуальный проект «Воздействие человека на климат» • Выполнил: Зайков Дмитрий, 9 «А» класс (МАОУ «СОШ №147 г. Челябинска»)</p>
+  </div>
+  <div class="badge">Модель до 2100 года</div>
+</header>
+
+<div class="container">
+  <div class="panel">
+    <h2>Параметры воздействия человека</h2>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Горизонт прогноза (год)</span>
+        <span class="control-val" id="yearVal">2050 г.</span>
+      </div>
+      <input type="range" id="yearSlider" min="2026" max="2100" value="2050">
+      <div class="hint">Сдвиньте ползунок, чтобы увидеть накопленный эффект к выбранному году.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Выбросы парниковых газов</span>
+        <span class="control-val" id="co2Val">100% (текущий темп)</span>
+      </div>
+      <input type="range" id="co2Slider" min="10" max="200" value="100">
+      <div class="hint">Сжигание угля, нефти, газа, транспорт и промышленность (75% — CO₂).</div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Лесной покров Земли</span>
+        <span class="control-val" id="forestVal">0% (без изменений)</span>
+      </div>
+      <input type="range" id="forestSlider" min="-60" max="40" value="0">
+      <div class="hint">Отрицательные значения — вырубка лесов, положительные — активная высадка деревьев.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Готовые сценарии:</span></div>
+      <div class="presets">
+        <button class="btn" onclick="setScenario(2030, 80, 10)">Ближайший (2030)</button>
+        <button class="btn" onclick="setScenario(2100, 25, 30)">Зелёный переход</button>
+        <button class="btn" onclick="setScenario(2100, 100, -15)">Инерционный</button>
+        <button class="btn" onclick="setScenario(2100, 185, -50)">Критическое потепление</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="visual-area">
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="metric-title">Концентрация CO₂</div>
+        <div class="metric-value" id="ppmOut">425 ppm</div>
+        <div class="metric-sub" id="ppmSub">Доиндустр.: 280 ppm</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">Рост температуры</div>
+        <div class="metric-value" id="tempOut">+1.4 °C</div>
+        <div class="metric-sub" id="tempSub">Порог Парижа: +1.5 °C</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">Уровень океана</div>
+        <div class="metric-value" id="seaOut">+12 см</div>
+        <div class="metric-sub" id="seaSub">Таяние льдов + нагрев</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-title">Льды Арктики</div>
+        <div class="metric-value" id="iceOut">85%</div>
+        <div class="metric-sub" id="iceSub">От уровня XX века</div>
+      </div>
+    </div>
+
+    <div class="canvas-box">
+      <canvas id="earthCanvas" width="540" height="320"></canvas>
+    </div>
+
+    <div class="status-banner" id="statusText">
+      <strong>Текущий прогноз:</strong> При сохранении современных темпов выбросов планета преодолеет порог потепления в +1.5 °C уже в ближайшие десятилетия.
+    </div>
+  </div>
+</div>
+
+<script>
+  const yearSlider = document.getElementById('yearSlider');
+  const co2Slider = document.getElementById('co2Slider');
+  const forestSlider = document.getElementById('forestSlider');
+  const canvas = document.getElementById('earthCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function setScenario(y, c, f) {
+    yearSlider.value = y;
+    co2Slider.value = c;
+    forestSlider.value = f;
+    update();
+  }
+
+  function update() {
+    const year = parseInt(yearSlider.value);
+    const co2Rate = parseInt(co2Slider.value);
+    const forestDelta = parseInt(forestSlider.value);
+
+    document.getElementById('yearVal').textContent = year + ' г.';
+    document.getElementById('co2Val').textContent = co2Rate + '%';
+    document.getElementById('forestVal').textContent = (forestDelta > 0 ? '+' : '') + forestDelta + '%';
+
+    const dt = (year - 2026) / 74; // 0 to 1
+    const basePpm = 425;
+    const annualGain = 2.4 * (co2Rate / 100) - (forestDelta * 0.015);
+    const ppm = Math.max(380, Math.round(basePpm + (year - 2026) * Math.max(0.2, annualGain)));
+
+    const temp = +(1.35 + ((ppm - 425) / 140) * 1.9 + (forestDelta < 0 ? Math.abs(forestDelta) * 0.004 : 0)).toFixed(2);
+    const sea = Math.max(0, Math.round((year - 2026) * (0.38 + (temp - 1.35) * 0.45)));
+    const ice = Math.max(5, Math.min(100, Math.round(88 - (temp - 1.35) * 28)));
+
+    document.getElementById('ppmOut').textContent = ppm + ' ppm';
+    document.getElementById('tempOut').textContent = '+' + temp + ' °C';
+    document.getElementById('seaOut').textContent = '+' + sea + ' см';
+    document.getElementById('iceOut').textContent = ice + '%';
+
+    const tempEl = document.getElementById('tempOut');
+    const statusEl = document.getElementById('statusText');
+
+    if (temp < 1.8) {
+      tempEl.style.color = '#52b788';
+      statusEl.style.borderLeftColor = '#52b788';
+      statusEl.innerHTML = '<strong>Устойчивый сценарий (+' + temp + ' °C):</strong> Сокращение выбросов и сохранение лесов сдерживают парниковый эффект. Потепление удаётся удержать в контролируемых рамках.';
+    } else if (temp < 2.7) {
+      tempEl.style.color = '#f59e0b';
+      statusEl.style.borderLeftColor = '#f59e0b';
+      statusEl.innerHTML = '<strong>Умеренно-опасный сценарий (+' + temp + ' °C):</strong> Учащаются волны жары, засухи и паводки. В северных регионах России ускоряется деградация вечной мерзлоты.';
+    } else {
+      tempEl.style.color = '#ef4444';
+      statusEl.style.borderLeftColor = '#ef4444';
+      statusEl.innerHTML = '<strong>Критический сценарий (+' + temp + ' °C):</strong> Почти полное летнее таяние арктических льдов, подъём уровня Мирового океана на +' + sea + ' см угрожает прибрежным городам.';
+    }
+
+    drawScene(temp, sea, ice, forestDelta);
+  }
+
+  function drawScene(temp, sea, ice, forestDelta) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Атмосферное свечение (краснеет при росте температуры)
+    const heatRatio = Math.min(1, Math.max(0, (temp - 1.3) / 2.5));
+    const r = Math.round(56 + heatRatio * 185);
+    const g = Math.round(189 - heatRatio * 120);
+    const b = Math.round(248 - heatRatio * 190);
+
+    const cx = 190, cy = 160, radius = 115;
+    const glow = ctx.createRadialGradient(cx, cy, radius * 0.85, cx, cy, radius * 1.28);
+    glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.55)`);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Океан
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+    // Материки (меняют оттенок в зависимости от лесов и засухи)
+    const green = Math.max(60, Math.min(185, 135 + forestDelta - heatRatio * 55));
+    ctx.fillStyle = `rgb(65, ${Math.round(green)}, 75)`;
+    ctx.beginPath();
+    ctx.ellipse(cx - 35, cy - 10, 45, 58, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx + 45, cy + 15, 42, 48, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Полярные ледовые шапки
+    const iceHeight = (ice / 100) * 34;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, iceHeight);
+    ctx.fillRect(cx - radius, cy + radius - iceHeight * 0.85, radius * 2, iceHeight * 0.85);
+    ctx.restore();
+
+    // Шкала уровня океана справа
+    const barX = 370, barY = 55, barW = 48, barH = 210;
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    const waterFill = Math.min(barH - 10, 40 + (sea / 90) * (barH - 50));
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(barX + 2, barY + barH - waterFill, barW - 4, waterFill - 2);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 12px Segoe UI';
+    ctx.fillText('Уровень', barX - 2, barY - 22);
+    ctx.fillText('океана', barX + 2, barY - 8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('+' + sea + ' см', barX + 2, barY + barH + 18);
+
+    // Легенда
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px Segoe UI';
+    ctx.fillText('Полярные льды: ' + ice + '%', 440, 100);
+    ctx.fillText('Парниковый слой', 440, 130);
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    ctx.fillRect(440, 138, 70, 8);
+  }
+
+  yearSlider.addEventListener('input', update);
+  co2Slider.addEventListener('input', update);
+  forestSlider.addEventListener('input', update);
+  update();
+</script>
+</body>
+</html>
